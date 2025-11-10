@@ -135,6 +135,24 @@ func (l *MasterLogger) log(level Level, message string, file string, line int, f
 				}
 			}
 
+			// Skip FormattedEncoder for file writers if JSONEncoder is present
+			// This ensures files only get JSON format when JSONEncoder is added
+			if _, isFormatted := encoder.(*FormattedEncoder); isFormatted {
+				if _, isFile := writer.(*FileWriter); isFile {
+					// Check if JSONEncoder exists in encoders
+					hasJSONEncoder := false
+					for _, e := range l.encoders {
+						if _, ok := e.(*JSONEncoder); ok {
+							hasJSONEncoder = true
+							break
+						}
+					}
+					if hasJSONEncoder {
+						continue // Don't write formatted to file if JSON encoder exists
+					}
+				}
+			}
+
 			var data []byte
 			var err error
 
@@ -184,6 +202,18 @@ func (l *MasterLogger) Error(message string, fields ...map[string]interface{}) {
 
 // Default logger instance
 var defaultLogger = New(LevelInfo)
+
+// SetDefaultLogger replaces the default logger instance
+// This allows you to configure a custom logger and use it globally
+func SetDefaultLogger(logger *MasterLogger) {
+	defaultLogger = logger
+}
+
+// GetDefaultLogger returns the current default logger instance
+// Useful if you want to configure it directly
+func GetDefaultLogger() *MasterLogger {
+	return defaultLogger
+}
 
 // Package-level convenience functions
 // These collect caller info before calling the instance method
